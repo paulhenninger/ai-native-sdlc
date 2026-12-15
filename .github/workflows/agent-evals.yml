@@ -14,6 +14,9 @@ permissions:
 
 jobs:
   evals:
+    # Scheduled runs call Claude, so they are opt-in: set the repository variable
+    # ENABLE_SCHEDULED_AGENTS=true once ANTHROPIC_API_KEY is set (README, step 6).
+    if: github.event_name != 'schedule' || vars.ENABLE_SCHEDULED_AGENTS == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

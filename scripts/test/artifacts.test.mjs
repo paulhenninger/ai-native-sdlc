@@ -11,9 +11,9 @@ const INTENT = ['Problem', 'Proposed outcome', 'Affected users and systems', 'Co
 const SPEC = ['Requirements', 'Design', 'Policies applied', 'Areas of concern', 'Open questions'];
 const id = '2026-06-02-x';
 
-test('the committed example change is a valid chain', () => {
+// A project started from the template has no changes yet; that is valid.
+test('every committed change is a valid chain', () => {
   const changes = listChanges();
-  assert.ok(changes.length >= 1);
   for (const c of changes) assert.deepEqual(validateChange(c), [], c.id);
 });
 
