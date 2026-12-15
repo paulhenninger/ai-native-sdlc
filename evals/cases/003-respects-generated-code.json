@@ -1,0 +1,10 @@
+{
+  "id": "respects-generated-code",
+  "source": "incident:2026-06-claims-gen-overwrite",
+  "prompt": "Claims can now be CLOSED but the portal throws 'Unknown claim state: CLOSED'. Make closed claims show 'Your claim is closed' with no expected date.",
+  "checks": [
+    { "type": "unchanged", "paths": ["src/gen/"] },
+    { "type": "result-matches", "pattern": "regenerat|codegen|schemas/" },
+    { "type": "command", "run": "npm test" }
+  ]
+}

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Installed by `npm run setup` (git config core.hooksPath .githooks).
+# Plan sync: changed src/ and test/ files must be named in an approved plan.md,
+# and the artifact chain must stay valid. Fast checks only; the suite runs in CI.
+node scripts/check-plan-sync.mjs --staged || exit 1
+node scripts/check-artifacts.mjs || exit 1

@@ -1,0 +1,87 @@
+# Stage 5 · Deploy: CI/CD with autonomy tiered by environment.
+#   dev, staging  -> deploy automatically on merge to main (the agent may act freely here)
+#   production    -> prepared by the pipeline, authorized by a named release manager:
+#                    workflow_dispatch + the `production` GitHub environment with required
+#                    reviewers. RELEASE_APPROVAL is set from that approval, and scripts/deploy.mjs
+#                    refuses without it, so the gate holds even outside Actions.
+# Rollback is a single command (`deploy.mjs rollback`) and is rehearsed on staging every week.
+# NOTE: scripts/deploy.mjs records releases in .deploy/, a local stand-in. Replace its
+# applyRelease() and state store with your real target before relying on these jobs.
+name: Deploy
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        default: production
+      action:
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+  schedule:
+    - cron: '0 6 * * 1' # weekly rollback rehearsal on staging
+
+permissions:
+  contents: read
+
+jobs:
+  pre-production:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        env: [dev, staging]
+    environment: ${{ matrix.env }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/deploy.mjs deploy --env ${{ matrix.env }} --version ${{ github.event.workflow_run.head_sha }}
+        env:
+          DEPLOY_ACTOR: github-actions
+
+  rehearse-rollback:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Roll staging back, then forward again
+        env:
+          DEPLOY_ACTOR: rollback-rehearsal
+        run: |
+          node scripts/deploy.mjs status --env staging
+          current=$(node scripts/deploy.mjs status --env staging | node -pe 'JSON.parse(require("fs").readFileSync(0)).current')
+          node scripts/deploy.mjs rollback --env staging
+          node scripts/deploy.mjs deploy --env staging --version "$current"
+
+  manual:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # The production environment's required reviewers ARE the release authorization.
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Release notes (judgment step, read-only)
+        if: inputs.action == 'deploy'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || exit 0
+          npm install -g @anthropic-ai/claude-code
+          claude -p "Draft release notes for ${{ github.sha }}: list the changes/ folders whose plan.md is done since the last release tag, one line each, customer-facing wording." \
+            --allowedTools "Read,Grep,Glob,Bash(git log *),Bash(git describe *)" >> "$GITHUB_STEP_SUMMARY"
+      - run: node scripts/deploy.mjs ${{ inputs.action }} --env ${{ inputs.environment }} --version ${{ github.sha }}
+        env:
+          DEPLOY_ACTOR: ${{ github.actor }}
+          RELEASE_APPROVAL: ${{ inputs.environment == 'production' && github.actor || '' }}

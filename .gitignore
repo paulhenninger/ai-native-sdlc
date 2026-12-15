@@ -1,0 +1,10 @@
+node_modules/
+.deploy/
+.claude/state/*
+!.claude/state/.gitkeep
+.claude/settings.local.json
+evals/results.json
+evals/.work/
+monitoring/log/
+result.json
+.idea/

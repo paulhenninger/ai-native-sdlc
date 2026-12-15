@@ -1,0 +1,49 @@
+# Stage 1 -> Stage 2 trigger: an accepted intent.md merged to main fires the requirements and
+# design pass non-interactively, with the organization's skills loaded, and commits spec.md as a
+# pull request. The product owner's first involvement is the review.
+name: Spec from accepted intent
+on:
+  push:
+    branches: [main]
+    paths: ['changes/**/intent.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Design pass for every accepted intent without a spec
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "claude-sdlc-agent"
+          git config user.email "claude-sdlc-agent@users.noreply.github.com"
+          for id in $(node scripts/next-stage.mjs --needs spec); do
+            branch="spec/$id"
+            if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+              echo "$branch already open"; continue
+            fi
+            git switch -c "$branch" main
+            claude -p "/spec changes/$id" \
+              --allowedTools "Read,Grep,Glob,Write(changes/$id/spec.md),Edit(changes/$id/spec.md),Skill,Bash(npm run artifacts)" \
+              --output-format json > "spec-run-$id.json"
+            npm run artifacts
+            git add "changes/$id/spec.md"
+            git commit -m "spec: $id (design pass)" \
+              -m "Generated from changes/$id/intent.md with the policy skills in .claude/skills at $(git rev-parse --short HEAD)."
+            git push -u origin "$branch"
+            gh pr create --base main --head "$branch" \
+              --title "spec: $id" \
+              --body "Design pass for \`changes/$id/intent.md\`. **Product owner:** review the spec against the idea, resolve each *Area of concern* with its policy owner, then set \`status: approved\` and \`approved-by\` before merging. Merging the approved spec is what starts plan mode."
+            git switch main
+          done

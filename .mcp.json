@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "deploy": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp/deploy-server.mjs", "--envs", "dev,staging"]
+    }
+  }
+}

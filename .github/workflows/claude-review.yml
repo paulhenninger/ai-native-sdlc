@@ -1,0 +1,40 @@
+# Stage 5 · Deploy: AI in the PR review loop (Claude gives reviews).
+# Every PR gets the same passes from REVIEW.md, findings ranked by severity. Findings never
+# approve or block on their own: branch protection requires a code owner's approval.
+# Alternative: enable the managed Code Review service for the repo and delete this file.
+name: Claude review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Or route model calls through your cloud agreement:
+          # use_bedrock: "true" / use_vertex: "true" (see docs/PLAYBOOK.md)
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request following REVIEW.md at the repo root, exactly.
+            Find the change folder(s) under changes/ this PR implements and check the diff
+            against that spec.md and plan.md. Apply .claude/skills/secure-api-review for the
+            security pass.
+            Post each Important finding as an inline comment on the line it concerns, and one
+            summary comment with the passes, the capped nits and the final
+            `SEVERITY important=<n> nit=<n>` line.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(git diff:*),Bash(git log:*)"

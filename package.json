@@ -1,0 +1,25 @@
+{
+  "name": "ai-native-sdlc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A working implementation of Anthropic's AI-Native SDLC Playbook: intent -> spec -> plan -> diff -> review -> deploy -> monitor, as one loop of committed artifacts.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "setup": "git config core.hooksPath .githooks",
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/**/*.test.mjs\" \"scripts/test/**/*.test.mjs\"",
+    "lint": "node scripts/lint.mjs",
+    "verify": "npm run build && npm test && npm run lint",
+    "start": "node src/api/server.mjs",
+    "artifacts": "node scripts/check-artifacts.mjs",
+    "plan-sync": "node scripts/check-plan-sync.mjs",
+    "metrics": "node scripts/sdlc-metrics.mjs",
+    "evals": "node evals/run.mjs",
+    "evals:dry": "node evals/run.mjs --dry-run",
+    "detect": "node monitoring/detect.mjs",
+    "respond": "node monitoring/respond.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "fix-mode": "node scripts/fix-mode.mjs"
+  }
+}

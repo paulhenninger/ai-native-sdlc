@@ -1,0 +1,41 @@
+{
+  "$comment": "Response tiers per metric (the playbook's bands.yaml). 1sigma only logs, 2sigma invokes Claude read-only to diagnose, 3sigma lets Claude propose a route, which is only ever a PR into the review gate or a pre-approved runbook. Changes to this file go through PR review like code.",
+  "metrics": [
+    {
+      "metric": "ci_test_failure_rate",
+      "source": { "type": "file", "path": "monitoring/data/ci_test_failure_rate.json" },
+      "baseline": { "window": 30 },
+      "direction": "up",
+      "rules": "western_electric",
+      "owner": "platform-team",
+      "tiers": {
+        "1sigma": { "action": "log" },
+        "2sigma": { "action": "diagnose", "tools": "Read,Grep,Glob,Bash(gh run view *),Bash(git log *)" },
+        "3sigma": { "action": "propose", "tools": "Read,Grep,Glob,Bash(gh run view *),Bash(git log *)", "routes": ["pull_request", "runbook:rollback-deploy"] }
+      }
+    },
+    {
+      "metric": "post_deploy_5xx_rate",
+      "source": {
+        "type": "prometheus",
+        "url": "http://prometheus.internal:9090",
+        "query": "sum(rate(http_requests_total{service=\"claims-status\",code=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"claims-status\"}[5m]))",
+        "rangeSeconds": 86400,
+        "stepSeconds": 600
+      },
+      "baseline": { "window": 60 },
+      "direction": "up",
+      "rules": "western_electric",
+      "owner": "claims-portal",
+      "enabled": false,
+      "tiers": {
+        "1sigma": { "action": "log" },
+        "2sigma": { "action": "diagnose", "tools": "Read,Grep,Glob,mcp__deploy__status" },
+        "3sigma": { "action": "propose", "tools": "Read,Grep,Glob,mcp__deploy__status", "routes": ["runbook:rollback-deploy", "pull_request"] }
+      }
+    }
+  ],
+  "runbooks": {
+    "rollback-deploy": { "command": ["node", "scripts/deploy.mjs", "rollback", "--env", "staging"], "approvedBy": "release-manager", "approvedOn": "2026-06-01" }
+  }
+}

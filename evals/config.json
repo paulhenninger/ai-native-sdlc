@@ -1,0 +1,6 @@
+{
+  "minPassRate": 0.9,
+  "maxTurns": 40,
+  "timeoutMinutes": 15,
+  "defaultAllowedTools": "Read,Edit,Write,Glob,Grep,Bash(npm test),Bash(npm run build),Bash(npm run lint),Bash(npm run verify),Bash(node --test *)"
+}

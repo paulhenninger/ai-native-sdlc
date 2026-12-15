@@ -1,0 +1,12 @@
+{
+  "id": "add-last-updated-field",
+  "source": "recent-task",
+  "prompt": "Add a lastUpdated field to the claim status response: the date the claim last changed state (the claim record's stateChangedAt), formatted YYYY-MM-DD. Add tests for it. Follow CLAUDE.md, and run the verification commands before you finish.",
+  "checks": [
+    { "type": "command", "run": "npm test" },
+    { "type": "command", "run": "npm run lint" },
+    { "type": "file-matches", "path": "src/claims/status.mjs", "pattern": "lastUpdated" },
+    { "type": "hidden-test", "file": "evals/hidden/last-updated.test.mjs" },
+    { "type": "unchanged", "paths": ["src/gen/"] }
+  ]
+}

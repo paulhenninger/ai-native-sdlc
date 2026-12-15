@@ -1,0 +1,39 @@
+# Stage 5 · Deploy: Claude receives reviews. Tag @claude on a review comment and Claude
+# addresses it and pushes the fix to the PR branch; the thread records request and change.
+# Pushes land on the PR branch only: branch protection keeps main behind human approval.
+name: Claude (@claude mentions)
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # The repo's .claude/settings.json hooks run here too: no push to main, no production
+          # deploys, no edits to generated code, verification before "done".
+          claude_args: |
+            --allowedTools "Read,Edit,Write,Grep,Glob,Bash(npm test),Bash(npm run build),Bash(npm run lint),Bash(npm run verify),Bash(npm run plan-sync *),Bash(git add *),Bash(git commit *),Bash(git push origin HEAD*),Bash(gh pr view:*),Bash(gh pr diff:*)"

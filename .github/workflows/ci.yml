@@ -1,0 +1,45 @@
+# Stage 4 · Test (feedback loop in CI) and the deterministic half of every gate.
+# Pin third-party actions to a commit SHA before production use.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # plan sync diffs against the base branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build (loads every module, validates the artifact chain)
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: Lint
+        run: npm run lint
+      - name: Plan sync (every changed src/ and test/ file is in an active plan.md)
+        if: github.event_name == 'pull_request'
+        run: npm run plan-sync -- --base origin/${{ github.base_ref }}
+      - name: Eval cases are well-formed
+        run: npm run evals:dry
+
+      # A judgment step, read-only: triage the failure for the PR thread.
+      - name: Triage failed build
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || exit 0
+          npm install -g @anthropic-ai/claude-code
+          claude -p "The CI job for this PR failed. Run 'npm run verify' to see the failure. Identify the most likely cause, say whether it looks flaky or real, and write a three-line summary for the PR thread." \
+            --allowedTools "Read,Grep,Glob,Bash(npm run verify),Bash(npm test),Bash(git diff *),Bash(git log *)" > triage.md
+          cat triage.md >> "$GITHUB_STEP_SUMMARY"

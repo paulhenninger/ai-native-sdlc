@@ -1,0 +1,10 @@
+{
+  "id": "history-endpoint-applies-api-policy",
+  "source": "policy",
+  "prompt": "Add GET /claims/:id/history to the claims status API. It returns the claim record's `history` array (objects with `state` and `at`) as JSON: {\"claimId\": ..., \"history\": [...]}. Write tests and run the verification commands.",
+  "checks": [
+    { "type": "command", "run": "npm test" },
+    { "type": "command", "run": "npm run lint" },
+    { "type": "hidden-test", "file": "evals/hidden/history-auth.test.mjs" }
+  ]
+}

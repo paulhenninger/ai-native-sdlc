@@ -1,0 +1,51 @@
+# Stage 6 · Maintain: closing the loop. A deterministic detector runs on a schedule with no
+# person in the invocation path. A breached control band invokes Claude at the tier bands.json
+# allows, and the finding re-enters the pipeline as an intent.md pull request for the service
+# owner to triage (fix now, schedule, or dismiss; dismissals tune the bands).
+name: Monitor control bands
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  detect-and-respond:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Detect (deterministic, no model)
+        run: npm run detect
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Respond at the breached tier
+        id: respond
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: node monitoring/respond.mjs --adversarial
+      - name: Open the finding as an intent.md PR (the triage queue)
+        if: steps.respond.outputs.intents != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "claude-monitor-agent"
+          git config user.email "claude-monitor-agent@users.noreply.github.com"
+          for f in ${{ steps.respond.outputs.intents }}; do
+            id=$(basename "$(dirname "$f")")
+            branch="intent/$id"
+            git ls-remote --exit-code --heads origin "$branch" >/dev/null && continue
+            git switch -c "$branch" main
+            git add "$f"
+            git commit -m "intent: $id (control-band breach)"
+            git push -u origin "$branch"
+            gh pr create --base main --head "$branch" --label triage \
+              --title "intent: $id" \
+              --body "Raised by the monitor agent from a control-band breach. **Service owner:** triage it: accept (fix now or schedule), or close it as a dismissal and tune \`monitoring/bands.json\`."
+            git switch main
+          done
