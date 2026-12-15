@@ -43,8 +43,11 @@ function gate(env, action, approval) {
   }
 }
 
-// eslint-style seam: the one function to replace with a real deployment target.
-async function applyRelease(_env, _version) {}
+// The seam: the one function to replace with a real deployment target.
+async function applyRelease(_env, _version) {
+  // Stand-in: the state file written by deploy() is the whole "deployment" here.
+  // Replace this body with the call that ships `_version` to `_env`.
+}
 
 export async function deploy({ env, version, actor = process.env.DEPLOY_ACTOR ?? 'unknown', approval = process.env.RELEASE_APPROVAL }) {
   if (!version) throw new Error('deploy needs --version');
@@ -87,10 +90,10 @@ if (process.argv[1]?.endsWith('deploy.mjs')) {
     process.stderr.write('usage: deploy.mjs <deploy|status|rollback> --env <dev|staging|production> [--version <sha>]\n');
     process.exit(64);
   }
-  Promise.resolve(actions[cmd]())
-    .then((r) => process.stdout.write(`${JSON.stringify(r)}\n`))
-    .catch((e) => {
-      process.stderr.write(`${e.message}\n`);
-      process.exit(1);
-    });
+  try {
+    process.stdout.write(`${JSON.stringify(await actions[cmd]())}\n`);
+  } catch (e) {
+    process.stderr.write(`${e.message}\n`);
+    process.exit(1);
+  }
 }

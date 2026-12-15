@@ -23,7 +23,7 @@ function walk(dir) {
   });
 }
 
-const norm = (f) => path.relative(process.cwd(), path.resolve(f)).replace(/\\/g, '/');
+const norm = (f) => path.relative(process.cwd(), path.resolve(f)).replaceAll('\\', '/');
 const args = process.argv.slice(2);
 const files = (args.length ? args : walk('.')).map(norm).filter((f) => /\.(mjs|js|json)$/.test(f) && fs.existsSync(f));
 

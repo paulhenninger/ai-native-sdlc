@@ -12,6 +12,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,14 +34,15 @@ jobs:
         run: npm run evals:dry
 
       # A judgment step, read-only: triage the failure for the PR thread.
+      # Secrets can't be tested in a step's `if`, so the job exposes whether one is set.
+      - uses: ./.github/actions/setup-claude-code
+        if: failure() && github.event_name == 'pull_request' && env.HAS_ANTHROPIC_KEY == 'true'
       - name: Triage failed build
-        if: failure() && github.event_name == 'pull_request'
+        if: failure() && github.event_name == 'pull_request' && env.HAS_ANTHROPIC_KEY == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ -n "$ANTHROPIC_API_KEY" ] || exit 0
-          npm install -g @anthropic-ai/claude-code
           claude -p "The CI job for this PR failed. Run 'npm run verify' to see the failure. Identify the most likely cause, say whether it looks flaky or real, and write a three-line summary for the PR thread." \
             --allowedTools "Read,Grep,Glob,Bash(npm run verify),Bash(npm test),Bash(git diff *),Bash(git log *)" > triage.md
           cat triage.md >> "$GITHUB_STEP_SUMMARY"

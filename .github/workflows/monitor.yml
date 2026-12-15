@@ -25,7 +25,7 @@ jobs:
         with: { node-version: 22 }
       - name: Detect (deterministic, no model)
         run: npm run detect
-      - run: npm install -g @anthropic-ai/claude-code
+      - uses: ./.github/actions/setup-claude-code
       - name: Respond at the breached tier
         id: respond
         env:

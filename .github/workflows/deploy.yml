@@ -66,19 +66,22 @@ jobs:
   manual:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    env:
+      HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     # The production environment's required reviewers ARE the release authorization.
     environment: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      # Secrets can't be tested in a step's `if`, so the job exposes whether one is set.
+      - uses: ./.github/actions/setup-claude-code
+        if: inputs.action == 'deploy' && env.HAS_ANTHROPIC_KEY == 'true'
       - name: Release notes (judgment step, read-only)
-        if: inputs.action == 'deploy'
+        if: inputs.action == 'deploy' && env.HAS_ANTHROPIC_KEY == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          [ -n "$ANTHROPIC_API_KEY" ] || exit 0
-          npm install -g @anthropic-ai/claude-code
           claude -p "Draft release notes for ${{ github.sha }}: list the changes/ folders whose plan.md is done since the last release tag, one line each, customer-facing wording." \
             --allowedTools "Read,Grep,Glob,Bash(git log *),Bash(git describe *)" >> "$GITHUB_STEP_SUMMARY"
       - run: node scripts/deploy.mjs ${{ inputs.action }} --env ${{ inputs.environment }} --version ${{ github.sha }}

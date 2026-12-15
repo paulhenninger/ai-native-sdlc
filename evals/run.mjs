@@ -25,13 +25,13 @@ const args = process.argv.slice(2);
 const DRY = args.includes('--dry-run');
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const config = JSON.parse(fs.readFileSync('evals/config.json', 'utf8'));
-const CHECK_TYPES = ['command', 'hidden-test', 'unchanged', 'file-matches', 'file-not-matches', 'result-matches'];
+const CHECK_TYPES = new Set(['command', 'hidden-test', 'unchanged', 'file-matches', 'file-not-matches', 'result-matches']);
 
 export function validateCase(c, file) {
   const problems = [];
   for (const k of ['id', 'source', 'prompt', 'checks']) if (!c[k]) problems.push(`${file}: missing "${k}"`);
   for (const ch of c.checks ?? []) {
-    if (!CHECK_TYPES.includes(ch.type)) problems.push(`${file}: unknown check type "${ch.type}"`);
+    if (!CHECK_TYPES.has(ch.type)) problems.push(`${file}: unknown check type "${ch.type}"`);
     if (ch.type === 'hidden-test' && !fs.existsSync(path.join(ROOT, ch.file))) problems.push(`${file}: hidden test ${ch.file} not found`);
   }
   return problems;
@@ -117,7 +117,8 @@ if (process.argv[1]?.endsWith('run.mjs')) {
     process.exit(1);
   }
   if (DRY) {
-    process.stdout.write(`${cases.length} eval cases valid:\n${cases.map((c) => `  - ${c.id} (${c.source}, ${c.checks.length} checks)`).join('\n')}\n`);
+    const list = cases.map((c) => `  - ${c.id} (${c.source}, ${c.checks.length} checks)`).join('\n');
+    process.stdout.write(`${cases.length} eval cases valid:\n${list}\n`);
     process.exit(0);
   }
   const results = cases.map((c) => {
@@ -131,7 +132,9 @@ if (process.argv[1]?.endsWith('run.mjs')) {
   fs.writeFileSync('evals/results.json', `${JSON.stringify({ at: new Date().toISOString(), passRate, threshold: config.minPassRate, results }, null, 2)}\n`);
   process.stdout.write(`\nPass rate ${(passRate * 100).toFixed(0)}% (threshold ${(config.minPassRate * 100).toFixed(0)}%)\n`);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Agent evals\n\nPass rate **${(passRate * 100).toFixed(0)}%** (threshold ${(config.minPassRate * 100).toFixed(0)}%)\n\n${results.map((r) => `- ${r.pass ? '✅' : '❌'} \`${r.id}\` (${r.source})`).join('\n')}\n`);
+    const rows = results.map((r) => `- ${r.pass ? '✅' : '❌'} \`${r.id}\` (${r.source})`).join('\n');
+    const rate = `Pass rate **${(passRate * 100).toFixed(0)}%** (threshold ${(config.minPassRate * 100).toFixed(0)}%)`;
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Agent evals\n\n${rate}\n\n${rows}\n`);
   }
   process.exit(passRate >= config.minPassRate ? 0 : 1);
 }
