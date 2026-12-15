@@ -10,7 +10,8 @@ function walk(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    return e.isDirectory() ? walk(p) : p.endsWith('.mjs') ? [p] : [];
+    if (e.isDirectory()) return walk(p);
+    return p.endsWith('.mjs') ? [p] : [];
   });
 }
 

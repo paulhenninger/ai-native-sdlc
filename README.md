@@ -174,7 +174,7 @@ Node build, or the sample's generated code:
    repository variable `ENABLE_SCHEDULED_AGENTS=true` to let the hourly monitor and nightly evals
    run (without it their scheduled runs are skipped); GitHub
    environments `dev`, `staging`, and `production` with required reviewers (the release manager).
-   Pin third-party actions to commit SHAs before production use.
+   Third-party actions are pinned to commit SHAs (`# v1` beside each); keep new ones pinned the same way.
 
 ## What is deterministic and what is advisory
 

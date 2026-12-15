@@ -36,24 +36,31 @@ export function detect(series, { window = 30, direction = 'both' } = {}) {
     return { breached: moved, tier: moved ? '3sigma' : null, rules: moved ? ['WE1'] : [], mean, sd, latest: judged.at(-1) };
   }
   const z = judged.map((v) => (v - mean) / sd);
-  const sideOk = (s) => direction === 'both' || (direction === 'up' ? s > 0 : s < 0);
-  const rules = [];
-  let tier = null;
-  const raise = (rule, t) => {
-    rules.push(rule);
-    if (!tier || TIER_ORDER.indexOf(t) > TIER_ORDER.indexOf(tier)) tier = t;
-  };
-
+  const hits = westernElectric(z, sides(direction));
+  const rules = [...new Set(hits.map((h) => h.rule))];
+  const tier = hits.reduce((top, h) => (!top || TIER_ORDER.indexOf(h.tier) > TIER_ORDER.indexOf(top) ? h.tier : top), null);
   const last = z.at(-1);
-  if (Math.abs(last) > 3 && sideOk(Math.sign(last))) raise('WE1', '3sigma');
-  for (const side of [1, -1]) {
-    if (!sideOk(side)) continue;
-    if (z.slice(-3).filter((v) => v * side > 2).length >= 2) raise('WE2', '2sigma');
-    if (z.slice(-5).filter((v) => v * side > 1).length >= 4) raise('WE3', '1sigma');
-    if (z.slice(-8).every((v) => v * side > 0)) raise('WE4', '1sigma');
+  return { breached: rules.length > 0, tier, rules, mean, sd, latest: judged.at(-1), z: Math.round(last * 100) / 100 };
+}
+
+/** The sides of the mean (+1 above, -1 below) a breach may be on. */
+function sides(direction) {
+  if (direction === 'up') return [1];
+  if (direction === 'down') return [-1];
+  return [1, -1];
+}
+
+/** The Western Electric rules over z-scores, judged on the allowed sides only. */
+function westernElectric(z, allowed) {
+  const hits = [];
+  const last = z.at(-1);
+  if (Math.abs(last) > 3 && allowed.includes(Math.sign(last))) hits.push({ rule: 'WE1', tier: '3sigma' });
+  for (const side of allowed) {
+    if (z.slice(-3).filter((v) => v * side > 2).length >= 2) hits.push({ rule: 'WE2', tier: '2sigma' });
+    if (z.slice(-5).filter((v) => v * side > 1).length >= 4) hits.push({ rule: 'WE3', tier: '1sigma' });
+    if (z.slice(-8).every((v) => v * side > 0)) hits.push({ rule: 'WE4', tier: '1sigma' });
   }
-  const unique = [...new Set(rules)];
-  return { breached: unique.length > 0, tier, rules: unique, mean, sd, latest: judged.at(-1), z: Math.round(last * 100) / 100 };
+  return hits;
 }
 
 export async function readSeries(source) {
@@ -87,10 +94,10 @@ export async function detectAll(bands = loadBands()) {
 }
 
 if (process.argv[1]?.endsWith('detect.mjs')) {
-  detectAll()
-    .then((r) => process.stdout.write(`${JSON.stringify(r, null, 2)}\n`))
-    .catch((e) => {
-      process.stderr.write(`${e.message}\n`);
-      process.exit(1);
-    });
+  try {
+    process.stdout.write(`${JSON.stringify(await detectAll(), null, 2)}\n`);
+  } catch (e) {
+    process.stderr.write(`${e.message}\n`);
+    process.exit(1);
+  }
 }
