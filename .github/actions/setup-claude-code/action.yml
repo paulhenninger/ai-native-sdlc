@@ -3,22 +3,17 @@
 # Pinned to one version so a release can't change what CI runs without a commit, and
 # installed with --ignore-scripts so no package's install script runs. Claude Code's own
 # install script is the exception, and is run by name: it links the platform binary,
-# without which `claude` fails with "native binary not installed". To upgrade, change
-# `version` below (the release notes: https://github.com/anthropics/claude-code/releases).
+# without which `claude` fails with "native binary not installed". To upgrade, change the
+# version in the install line (release notes: https://github.com/anthropics/claude-code/releases).
+# It is written there literally, not as an input, so the pin is visible where it applies.
 name: Set up Claude Code
 description: Install a pinned Claude Code CLI with no dependency install scripts.
-inputs:
-  version:
-    description: Claude Code version to install.
-    default: '2.1.347'
 runs:
   using: composite
   steps:
-    - name: Install Claude Code ${{ inputs.version }}
+    - name: Install Claude Code
       shell: bash
-      env:
-        CLAUDE_CODE_VERSION: ${{ inputs.version }}
       run: |
-        npm install --global --ignore-scripts "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        npm install --global --ignore-scripts @anthropic-ai/claude-code@2.1.347
         node "$(npm root --global)/@anthropic-ai/claude-code/install.cjs"
         claude --version

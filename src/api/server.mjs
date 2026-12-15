@@ -42,7 +42,7 @@ export function createServer({ verifyToken, fetchClaim, cacheTtlMs = 30_000, now
 
       const claim = await claimFor(match[1]);
       // A claim that is not the caller's is reported exactly like a missing one.
-      if (claim?.customerId !== principal.customerId) return send(404, { error: 'not found' });
+      if (!claim || claim.customerId !== principal.customerId) return send(404, { error: 'not found' });
 
       return send(200, toCustomerStatus(claim, now()));
     } catch {
