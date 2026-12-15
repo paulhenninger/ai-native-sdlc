@@ -182,3 +182,7 @@ Skills make policy violations rare; hooks, lint, plan sync, hidden-test evals an
 protection make them close to impossible. Detection in Stage 6 is pure arithmetic, and Claude is
 invoked only after a band is breached, at the tier the config allows. The agent may act up to the
 production gate and cannot pass it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

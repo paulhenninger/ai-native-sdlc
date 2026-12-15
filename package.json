@@ -2,6 +2,7 @@
   "name": "ai-native-sdlc",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "A working implementation of Anthropic's AI-Native SDLC Playbook: intent -> spec -> plan -> diff -> review -> deploy -> monitor, as one loop of committed artifacts.",
   "type": "module",
   "engines": { "node": ">=20" },
